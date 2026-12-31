@@ -212,6 +212,31 @@ dart format --output=none --set-exit-if-changed .
 ./test_with_coverage.sh
 ```
 
+## More from [bitsbyteslab](https://bitsbyteslab.com)
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="https://apps.apple.com/app/id6802915035">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="https://bitsbyteslab.com/badges/espresso-card-dark.svg" />
+          <source media="(prefers-color-scheme: light)" srcset="https://bitsbyteslab.com/badges/espresso-card-light.svg" />
+          <img alt="Download Espresso for iOS on the App Store — by bitsbyteslab" src="https://bitsbyteslab.com/badges/espresso-card-dark.svg" width="448" />
+        </picture>
+      </a>
+    </td>
+    <td align="center" width="50%">
+      <a href="https://apps.apple.com/app/id6849510458">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="https://bitsbyteslab.com/badges/photocleaner-card-dark.svg" />
+          <source media="(prefers-color-scheme: light)" srcset="https://bitsbyteslab.com/badges/photocleaner-card-light.svg" />
+          <img alt="Download PhotoCleaner for iOS on the App Store — by bitsbyteslab" src="https://bitsbyteslab.com/badges/photocleaner-card-dark.svg" width="448" />
+        </picture>
+      </a>
+    </td>
+  </tr>
+</table>
+
 ## Acknowledgements
 
 This library is a Dart port of [rany2/edge-tts](https://github.com/rany2/edge-tts).
