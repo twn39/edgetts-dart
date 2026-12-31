@@ -7,21 +7,54 @@ class EdgeTTSException implements Exception {
 }
 
 class NoAudioReceived extends EdgeTTSException {
-  NoAudioReceived(String message) : super(message);
+  final int? closeCode;
+  final List<String> received;
+
+  NoAudioReceived(
+    super.message, {
+    this.closeCode,
+    List<String> received = const [],
+  }) : received = List.unmodifiable(received);
+}
+
+class ConnectionClosedBeforeAudio extends NoAudioReceived {
+  ConnectionClosedBeforeAudio(
+    super.message, {
+    super.closeCode,
+    super.received,
+  });
+}
+
+class IncompleteAudio extends EdgeTTSException {
+  final int? closeCode;
+  final List<String> received;
+
+  IncompleteAudio(
+    super.message, {
+    this.closeCode,
+    List<String> received = const [],
+  }) : received = List.unmodifiable(received);
 }
 
 class UnexpectedResponse extends EdgeTTSException {
-  UnexpectedResponse(String message) : super(message);
+  UnexpectedResponse(super.message);
 }
 
 class UnknownResponse extends EdgeTTSException {
-  UnknownResponse(String message) : super(message);
+  UnknownResponse(super.message);
 }
 
 class WebSocketError extends EdgeTTSException {
-  WebSocketError(String message) : super(message);
+  final int? statusCode;
+  final Map<String, String>? headers;
+
+  WebSocketError(
+    super.message, {
+    this.statusCode,
+    this.headers,
+  });
 }
 
 class SkewAdjustmentError extends EdgeTTSException {
-  SkewAdjustmentError(String message) : super(message);
+  SkewAdjustmentError(super.message);
 }

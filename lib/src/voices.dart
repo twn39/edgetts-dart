@@ -5,12 +5,13 @@ import 'constants.dart';
 import 'data_classes.dart';
 
 Future<List<Voice>> _listVoicesRequest(
-    http.Client httpClient, String? proxy, Duration? timeout) async {
+    http.Client httpClient, Duration? timeout) async {
   final response = await EdgeHttpClient.getWithRetry(
     httpClient,
     Constants.voiceList,
     baseHeaders: Constants.voiceHeaders,
     timeout: timeout,
+    appendSecMsGec: true,
   );
 
   if (response.statusCode != 200) {
@@ -19,17 +20,9 @@ Future<List<Voice>> _listVoicesRequest(
   }
 
   final List<dynamic> data = jsonDecode(response.body);
-
-  // Ensure VoiceTag defaults are present, matching Python behavior
-  for (final voice in data) {
-    if (voice is Map) {
-      voice['VoiceTag'] ??= {};
-      (voice['VoiceTag'] as Map)['ContentCategories'] ??= [];
-      (voice['VoiceTag'] as Map)['VoicePersonalities'] ??= [];
-    }
-  }
-
-  return data.map((json) => Voice.fromJson(json)).toList();
+  return data
+      .map((json) => Voice.fromJson(json as Map<String, dynamic>))
+      .toList();
 }
 
 /// List all available voices and their attributes.
@@ -41,7 +34,7 @@ Future<List<Voice>> listVoices({
   final httpClient = client ?? EdgeHttpClient.createClient(proxy: proxy);
 
   try {
-    return await _listVoicesRequest(httpClient, proxy, timeout);
+    return await _listVoicesRequest(httpClient, timeout);
   } finally {
     if (client == null) {
       httpClient.close();
@@ -83,8 +76,10 @@ class VoicesManager {
 
   /// Find voices matching the given attributes.
   ///
-  /// Supported filter keys: `gender`, `locale`, `language`.
+  /// Supported filter keys: `name`, `shortName`, `gender`, `locale`, `language`.
   List<VoicesManagerVoice> find({
+    String? name,
+    String? shortName,
     String? gender,
     String? locale,
     String? language,
@@ -95,6 +90,8 @@ class VoicesManager {
     }
 
     return voices.where((voice) {
+      if (name != null && voice.name != name) return false;
+      if (shortName != null && voice.shortName != shortName) return false;
       if (gender != null && voice.gender != gender) return false;
       if (locale != null && voice.locale != locale) return false;
       if (language != null && voice.language != language) return false;

@@ -122,6 +122,29 @@ void main() {
       // Header length > data length
       expect(() => MessageParser.parseBinaryMessage([0, 100, 1, 2]),
           throwsA(isA<UnexpectedResponse>()));
+
+      // Zero header length (missing Path:audio)
+      expect(() => MessageParser.parseBinaryMessage([0, 0]),
+          throwsA(isA<UnexpectedResponse>()));
+
+      // Malformed header line without colon
+      final badHeader = utf8.encode('NotAHeader');
+      expect(
+        () => MessageParser.parseBinaryMessage(
+            [0, badHeader.length, ...badHeader]),
+        throwsA(isA<UnexpectedResponse>()),
+      );
+    });
+
+    test('parseTextMessage throws UnexpectedResponse for malformed frames', () {
+      expect(
+        () => MessageParser.parseTextMessage('malformed', 0.0),
+        throwsA(isA<UnexpectedResponse>()),
+      );
+      expect(
+        () => MessageParser.parseTextMessage('NotAHeader\r\n\r\n{}', 0.0),
+        throwsA(isA<UnexpectedResponse>()),
+      );
     });
   });
 }

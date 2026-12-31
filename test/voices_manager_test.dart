@@ -74,6 +74,20 @@ void main() {
       expect(zh.first.shortName, equals('zh-CN-XiaoxiaoNeural'));
     });
 
+    test('find by shortName and name', () async {
+      final manager = await VoicesManager.create(customVoices: mockVoices);
+      final byShort = manager.find(shortName: 'en-US-GuyNeural');
+      expect(byShort, hasLength(1));
+      expect(byShort.first.gender, equals('Male'));
+
+      final byName = manager.find(
+        name:
+            'Microsoft Server Speech Text to Speech Voice (zh-CN, XiaoxiaoNeural)',
+      );
+      expect(byName, hasLength(1));
+      expect(byName.first.shortName, equals('zh-CN-XiaoxiaoNeural'));
+    });
+
     test('find by multiple criteria', () async {
       final manager = await VoicesManager.create(customVoices: mockVoices);
       final result = manager.find(gender: 'Female', locale: 'en-US');

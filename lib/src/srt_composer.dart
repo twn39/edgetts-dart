@@ -6,7 +6,7 @@
 const int _secondsInHour = 3600;
 const int _secondsInMinute = 60;
 
-final RegExp _multiWsRegex = RegExp(r'\n\n+');
+final RegExp _lineSplitter = RegExp(r'\r\n|\r|\n');
 
 /// Represents a single subtitle entry with timing and content.
 class Subtitle implements Comparable<Subtitle> {
@@ -64,24 +64,12 @@ class Subtitle implements Comparable<Subtitle> {
 
 /// Remove illegal content from a subtitle content block.
 ///
-/// Removes blank lines and leading/trailing blank lines.
+/// Strips leading/trailing blank lines and collapses blank lines inside.
 String makeLegalContent(String content) {
-  if (content.isNotEmpty && content[0] != '\n' && !content.contains('\n\n')) {
-    return content;
-  }
-
-  // Strip leading/trailing newlines, then collapse multiple newlines
-  String stripped = content;
-  while (stripped.startsWith('\n')) {
-    stripped = stripped.substring(1);
-  }
-  while (stripped.endsWith('\n')) {
-    stripped = stripped.substring(0, stripped.length - 1);
-  }
-
-  return _multiWsRegex.hasMatch(stripped)
-      ? stripped.replaceAll(_multiWsRegex, '\n')
-      : stripped;
+  return content
+      .split(_lineSplitter)
+      .where((line) => line.trim().isNotEmpty)
+      .join('\n');
 }
 
 /// Convert a [Duration] to an SRT timestamp string.

@@ -22,10 +22,12 @@ class MessageParser {
   static Map<String, String> parseHeaders(String headerStr) {
     final map = <String, String>{};
     for (final line in headerStr.split('\r\n')) {
+      if (line.isEmpty) continue;
       final idx = line.indexOf(':');
-      if (idx != -1) {
-        map[line.substring(0, idx)] = line.substring(idx + 1);
+      if (idx == -1) {
+        throw UnexpectedResponse('Malformed header line: $line');
       }
+      map[line.substring(0, idx)] = line.substring(idx + 1);
     }
     return map;
   }
@@ -35,7 +37,8 @@ class MessageParser {
       String message, double offsetCompensation) {
     final separatorIdx = message.indexOf('\r\n\r\n');
     if (separatorIdx < 0) {
-      return const TextMessageResult(path: '');
+      throw UnexpectedResponse(
+          'Received text message without a header separator.');
     }
 
     final headerPart = message.substring(0, separatorIdx);

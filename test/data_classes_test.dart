@@ -60,6 +60,38 @@ void main() {
           equals(
               'Microsoft Server Speech Text to Speech Voice (en-US-SubRegion, AriaNeural)'));
     });
+
+    test('voice with script subtag is normalized correctly', () {
+      expect(
+        TTSConfig(voice: 'iu-Latn-CA-TaqqiqNeural').voice,
+        equals(
+            'Microsoft Server Speech Text to Speech Voice (iu-Latn-CA, TaqqiqNeural)'),
+      );
+      expect(
+        TTSConfig(voice: 'iu-Cans-CA-SiqiniqNeural').voice,
+        equals(
+            'Microsoft Server Speech Text to Speech Voice (iu-Cans-CA, SiqiniqNeural)'),
+      );
+      expect(
+        TTSConfig(voice: 'zh-CN-liaoning-XiaobeiNeural').voice,
+        equals(
+            'Microsoft Server Speech Text to Speech Voice (zh-CN-liaoning, XiaobeiNeural)'),
+      );
+    });
+
+    test('trailing newlines are rejected in prosody and boundary params', () {
+      expect(() => TTSConfig(rate: '+10%\n'), throwsArgumentError);
+      expect(() => TTSConfig(volume: '-20%\n'), throwsArgumentError);
+      expect(() => TTSConfig(pitch: '+5Hz\n'), throwsArgumentError);
+      expect(() => TTSConfig(boundary: 'WordBoundary\n'), throwsArgumentError);
+      expect(
+        () => TTSConfig(
+          voice:
+              'Microsoft Server Speech Text to Speech Voice (en-US, GuyNeural)\n',
+        ),
+        throwsArgumentError,
+      );
+    });
   });
 
   group('Voice.fromJson', () {

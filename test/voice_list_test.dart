@@ -3,8 +3,12 @@ import 'package:test/test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:edge_tts_dart/edge_tts_dart.dart';
+import 'package:edge_tts_dart/src/drm.dart';
 
 void main() {
+  tearDown(() {
+    DRM.clockSkewSeconds = 0.0;
+  });
   group('Real API Voice List', () {
     test('listVoices retrieves real voice data', () async {
       print("Fetching voices from API...");
@@ -68,22 +72,18 @@ void main() {
       );
     });
 
-    test('handles HTTP 403 retry with date header clock skew', () async {
-      int requestCount = 0;
+    test('handles HTTP 403 retry with date header clock skew and Sec-MS-GEC',
+        () async {
+      final requestedUris = <Uri>[];
       final client = MockClient((request) async {
-        requestCount++;
-        if (requestCount == 1) {
+        requestedUris.add(request.url);
+        if (requestedUris.length == 1) {
           return http.Response(
             'Forbidden',
             403,
-            headers: {'date': 'Wed, 21 Oct 2026 07:28:00 GMT'},
+            headers: {'date': 'Tue, 14 Nov 2023 22:13:20 GMT'},
           );
-        } else if (requestCount == 2) {
-          // Sync clock request
-          return http.Response('OK', 200,
-              headers: {'date': 'Wed, 21 Oct 2026 07:28:00 GMT'});
         } else {
-          // Retry request after sync
           return http.Response(
             '[{"Name": "TestVoice", "ShortName": "test-voice", "Gender": "Female", "Locale": "en-US", "SuggestedCodec": "mp3", "FriendlyName": "Test", "Status": "GA"}]',
             200,
@@ -94,6 +94,18 @@ void main() {
       final voices = await listVoices(client: client);
       expect(voices, hasLength(1));
       expect(voices.first.shortName, equals('test-voice'));
+      expect(requestedUris, hasLength(2));
+
+      final tokenPattern = RegExp(r'^[0-9A-F]{16}-[0-9A-F]{64}$');
+      for (final uri in requestedUris) {
+        expect(uri.queryParameters['Sec-MS-GEC'], matches(tokenPattern));
+        expect(uri.queryParameters['Sec-MS-GEC-Version'],
+            equals(Constants.secMsGecVersion));
+      }
+      expect(
+        requestedUris[0].queryParameters['Sec-MS-GEC'],
+        isNot(equals(requestedUris[1].queryParameters['Sec-MS-GEC'])),
+      );
     });
   });
 }

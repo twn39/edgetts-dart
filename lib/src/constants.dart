@@ -15,7 +15,10 @@ class Constants {
 
   static const String chromiumFullVersion = "143.0.3650.75";
   static String get chromiumMajorVersion => chromiumFullVersion.split(".")[0];
-  static String get secMsGecVersion => "1-$chromiumFullVersion";
+  static String get secMsGecVersion => "2-$chromiumFullVersion";
+
+  static const String troubleshootingUrl =
+      "https://github.com/rany2/edge-tts/blob/master/TROUBLESHOOTING.md";
 
   static Map<String, String> get baseHeaders => {
         "User-Agent":

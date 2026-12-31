@@ -1,7 +1,7 @@
 import 'constants.dart';
 
 class TTSConfig {
-  String voice;
+  final String voice;
   final String rate;
   final String volume;
   final String pitch;
@@ -12,7 +12,7 @@ class TTSConfig {
   static final _volumePattern = RegExp(r'^[+-]\d+%$');
   static final _pitchPattern = RegExp(r'^[+-]\d+Hz$');
   static final _voiceShortPattern =
-      RegExp(r'^([a-z]{2,})-([A-Z]{2,})-(.+Neural)$');
+      RegExp(r'^([a-z]{2,}(?:-[A-Z][a-z]{3})?)-([A-Z]{2,})-(.+Neural)$');
   static final _voiceLongPattern =
       RegExp(r'^Microsoft Server Speech Text to Speech Voice \(.+,.+\)$');
 
@@ -22,8 +22,23 @@ class TTSConfig {
     this.volume = '+0%',
     this.pitch = '+0Hz',
     this.boundary = 'SentenceBoundary',
-  }) : voice = voice ?? Constants.defaultVoice {
+  }) : voice = _normalizeVoice(voice ?? Constants.defaultVoice) {
     _validate();
+  }
+
+  static String _normalizeVoice(String rawVoice) {
+    final match = _voiceShortPattern.firstMatch(rawVoice);
+    if (match == null) return rawVoice;
+    final lang = match.group(1)!;
+    var region = match.group(2)!;
+    var name = match.group(3)!;
+
+    if (name.contains('-')) {
+      region = '$region-${name.substring(0, name.indexOf('-'))}';
+      name = name.substring(name.indexOf('-') + 1);
+    }
+
+    return 'Microsoft Server Speech Text to Speech Voice ($lang-$region, $name)';
   }
 
   void _validate() {
@@ -40,25 +55,6 @@ class TTSConfig {
       throw ArgumentError(
           "Invalid boundary '$boundary'. Must be 'WordBoundary' or 'SentenceBoundary'.");
     }
-
-    // Convert short voice name to full Microsoft format
-    // e.g. "en-US-AriaNeural" -> "Microsoft Server Speech Text to Speech Voice (en-US, AriaNeural)"
-    final match = _voiceShortPattern.firstMatch(voice);
-    if (match != null) {
-      final lang = match.group(1)!;
-      var region = match.group(2)!;
-      var name = match.group(3)!;
-
-      if (name.contains('-')) {
-        region = '$region-${name.substring(0, name.indexOf('-'))}';
-        name = name.substring(name.indexOf('-') + 1);
-      }
-
-      voice =
-          'Microsoft Server Speech Text to Speech Voice ($lang-$region, $name)';
-    }
-
-    // Validate the final voice format
     if (!_voiceLongPattern.hasMatch(voice)) {
       throw ArgumentError("Invalid voice '$voice'.");
     }

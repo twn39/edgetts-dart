@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:uuid/uuid.dart';
-import 'data_classes.dart';
 
 /// Escape XML special characters in text for use in SSML.
 ///
@@ -23,22 +22,6 @@ String xmlUnescape(String text) {
 }
 
 class EdgeTTSUtil {
-  /// Format proxy input string into PAC format for HttpClient.findProxy.
-  static String formatProxy(String proxy) {
-    var cleaned = proxy.trim();
-    if (cleaned.startsWith('http://')) {
-      cleaned = cleaned.substring(7);
-    } else if (cleaned.startsWith('https://')) {
-      cleaned = cleaned.substring(8);
-    }
-    if (cleaned.startsWith('PROXY ') ||
-        cleaned.startsWith('SOCKS') ||
-        cleaned.startsWith('DIRECT')) {
-      return cleaned;
-    }
-    return 'PROXY $cleaned';
-  }
-
   static String connectId() {
     return const Uuid().v4().replaceAll('-', '');
   }
@@ -73,64 +56,89 @@ class EdgeTTSUtil {
     return '$dayName $monthName $day ${now.year} $hour:$minute:$second GMT+0000 (Coordinated Universal Time)';
   }
 
+  static final List<RegExp> _cjkSplitPatterns = [
+    RegExp(r'(?:。|！|？|…)(?:」|』|”|’|）|】|》)*'),
+    RegExp(r'(?:，|、|；|：)(?:」|』|”|’|）|】|》)*'),
+  ];
+
   static String removeIncompatibleCharacters(String string) {
     final buffer = StringBuffer();
     for (var i = 0; i < string.length; i++) {
       final code = string.codeUnitAt(i);
       if ((0 <= code && code <= 8) ||
           (11 <= code && code <= 12) ||
-          (14 <= code && code <= 31)) {
+          (14 <= code && code <= 31) ||
+          code == 0xFFFE ||
+          code == 0xFFFF) {
+        buffer.write(' ');
+      } else if (0xD800 <= code && code <= 0xDBFF) {
+        if (i + 1 < string.length) {
+          final next = string.codeUnitAt(i + 1);
+          if (0xDC00 <= next && next <= 0xDFFF) {
+            buffer.writeCharCode(code);
+            buffer.writeCharCode(next);
+            i++;
+            continue;
+          }
+        }
+        buffer.write(' ');
+      } else if (0xDC00 <= code && code <= 0xDFFF) {
         buffer.write(' ');
       } else {
-        buffer.write(string[i]);
+        buffer.writeCharCode(code);
       }
     }
     return buffer.toString();
   }
 
-  static String mkssml(TTSConfig tc, String escapedText) {
-    return "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'>"
-        "<voice name='${tc.voice}'>"
-        "<prosody pitch='${tc.pitch}' rate='${tc.rate}' volume='${tc.volume}'>"
-        "$escapedText"
-        "</prosody>"
-        "</voice>"
-        "</speak>";
+  static bool _isAsciiWhitespace(int byte) {
+    return byte == 0x20 ||
+        byte == 0x09 ||
+        byte == 0x0A ||
+        byte == 0x0B ||
+        byte == 0x0C ||
+        byte == 0x0D;
   }
 
   /// Split text into chunks of at most [byteLength] UTF-8 bytes.
   ///
-  /// Splits at natural boundaries (newlines, spaces) and avoids breaking
-  /// UTF-8 multi-byte characters or XML entities.
+  /// Splits at natural boundaries (newlines, spaces, then CJK punctuation) and
+  /// avoids breaking UTF-8 multi-byte characters or XML entities.
   static Iterable<String> splitTextByByteLength(
       String text, int byteLength) sync* {
     if (byteLength <= 0) {
       throw ArgumentError('byte_length must be greater than 0');
     }
 
-    var bytes = utf8.encode(text);
+    final bytes = utf8.encode(text);
+    var start = 0;
 
-    while (bytes.length > byteLength) {
-      var splitAt = _findLastNewlineOrSpace(bytes, byteLength);
+    while (bytes.length - start > byteLength) {
+      final window = bytes.sublist(start, start + byteLength);
+      var splitAt = _findLastNewlineOrSpace(window, byteLength);
 
       if (splitAt < 0) {
-        splitAt = _findSafeUtf8SplitPoint(bytes, byteLength);
+        splitAt = _findLastCjkPunctuation(window);
       }
 
-      splitAt = _adjustSplitPointForXmlEntity(bytes, splitAt);
-
       if (splitAt < 0) {
+        splitAt = _findSafeUtf8SplitPoint(window, byteLength);
+      }
+
+      splitAt = _adjustSplitPointForXmlEntity(window, splitAt);
+
+      if (splitAt < 0 || (splitAt == 0 && !_isAsciiWhitespace(window[0]))) {
         throw ArgumentError(
             'Maximum byte length is too small or invalid text structure.');
       }
 
-      final chunk = utf8.decode(bytes.sublist(0, splitAt)).trim();
+      final chunk = utf8.decode(window.sublist(0, splitAt)).trim();
       if (chunk.isNotEmpty) yield chunk;
 
-      bytes = bytes.sublist(splitAt > 0 ? splitAt : 1);
+      start += splitAt > 0 ? splitAt : 1;
     }
 
-    final remaining = utf8.decode(bytes).trim();
+    final remaining = utf8.decode(bytes.sublist(start)).trim();
     if (remaining.isNotEmpty) yield remaining;
   }
 
@@ -141,6 +149,22 @@ class EdgeTTSUtil {
     }
     for (int i = limit - 1; i >= 0; i--) {
       if (bytes[i] == 32) return i;
+    }
+    return -1;
+  }
+
+  static int _findLastCjkPunctuation(List<int> window) {
+    final safeLen = _findSafeUtf8SplitPoint(window, window.length);
+    if (safeLen <= 0) return -1;
+    final decoded = utf8.decode(window.sublist(0, safeLen));
+    for (final pattern in _cjkSplitPatterns) {
+      Match? lastMatch;
+      for (final match in pattern.allMatches(decoded)) {
+        lastMatch = match;
+      }
+      if (lastMatch != null) {
+        return utf8.encode(decoded.substring(0, lastMatch.end)).length;
+      }
     }
     return -1;
   }

@@ -1,8 +1,7 @@
-import 'dart:convert';
 import 'dart:math';
-import 'package:crypto/crypto.dart';
 import 'constants.dart';
 import 'exceptions.dart';
+import 'sec_ms_gec.dart';
 
 class DRM {
   static double clockSkewSeconds = 0.0;
@@ -20,13 +19,8 @@ class DRM {
 
   static double? parseRfc2616Date(String date) {
     try {
-      // Example: "Wed, 21 Oct 2015 07:28:00 GMT"
-
       final parts = date.split(' ');
       if (parts.length < 5) return null;
-
-      // parts could be: ["Wed,", "21", "Oct", "2015", "07:28:00", "GMT"]
-      // or similar. Some servers might omit day of week.
 
       int dayIdx = 1;
       int monthIdx = 2;
@@ -34,13 +28,9 @@ class DRM {
       int timeIdx = 4;
 
       if (!parts[0].endsWith(',')) {
-        // Maybe no day of week? Or different format.
-        // Let's be more flexible.
         if (parts[0].length == 3 && int.tryParse(parts[0]) == null) {
-          // Likely day of week without comma
           dayIdx = 1;
         } else if (int.tryParse(parts[0]) != null) {
-          // Likely starts with day
           dayIdx = 0;
           monthIdx = 1;
           yearIdx = 2;
@@ -56,7 +46,7 @@ class DRM {
       final minute = int.parse(timeParts[1]);
       final second = int.parse(timeParts[2]);
 
-      final months = [
+      const months = [
         "Jan",
         "Feb",
         "Mar",
@@ -68,7 +58,7 @@ class DRM {
         "Sep",
         "Oct",
         "Nov",
-        "Dec"
+        "Dec",
       ];
       final month = months.indexOf(monthStr) + 1;
       if (month == 0) return null;
@@ -82,7 +72,13 @@ class DRM {
 
   static void handleClientResponseError(
       int status, Map<String, String> headers) {
-    final serverDate = headers['date'] ?? headers['Date'];
+    String? serverDate;
+    for (final entry in headers.entries) {
+      if (entry.key.toLowerCase() == 'date') {
+        serverDate = entry.value;
+        break;
+      }
+    }
     if (serverDate == null) {
       throw SkewAdjustmentError("No server date in headers.");
     }
@@ -96,25 +92,20 @@ class DRM {
     adjClockSkewSeconds(serverDateParsed - clientDate);
   }
 
-  static String generateSecMsGec() {
-    double ticks = getUnixTimestamp();
+  /// Generates a v2 Sec-MS-GEC token (`<16 hex>-<64 hex>`).
+  static String generateSecMsGecV2({double? unixTimestamp}) {
+    double ticks = unixTimestamp ?? getUnixTimestamp();
     ticks += winEpoch;
-
-    // Round down to the nearest 5 minutes (300 seconds)
     ticks -= ticks % 300;
-
-    // Convert to 100-nanosecond intervals
-    // We use double arithmetic to precisely match the Python internal calculation
-    // which is required for the service to accept the Sec-MS-GEC token.
-    ticks *= 10000000;
+    // Double arithmetic matches Python's float calculation required by the service.
+    ticks *= sToNs / 100;
 
     final strToHash =
         "${ticks.toStringAsFixed(0)}${Constants.trustedClientToken}";
-
-    final bytes = utf8.encode(strToHash);
-    final digest = sha256.convert(bytes);
-    return digest.toString().toUpperCase();
+    return computeSecMsGecV2Token(strToHash);
   }
+
+  static String generateSecMsGec() => generateSecMsGecV2();
 
   static String generateMuid() {
     final random = Random.secure();

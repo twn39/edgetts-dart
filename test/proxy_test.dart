@@ -1,25 +1,25 @@
 import 'package:test/test.dart';
 import 'package:edge_tts_dart/edge_tts_dart.dart';
-import 'package:edge_tts_dart/src/util.dart';
+import 'package:edge_tts_dart/src/client.dart';
 
 void main() {
   group('Proxy Helper & Wiring', () {
     test('formatProxy formats http URL to PAC string', () {
-      expect(EdgeTTSUtil.formatProxy('http://127.0.0.1:7890'),
+      expect(EdgeHttpClient.formatProxy('http://127.0.0.1:7890'),
           equals('PROXY 127.0.0.1:7890'));
-      expect(EdgeTTSUtil.formatProxy('https://127.0.0.1:7890'),
+      expect(EdgeHttpClient.formatProxy('https://127.0.0.1:7890'),
           equals('PROXY 127.0.0.1:7890'));
     });
 
     test('formatProxy formats host:port to PAC string', () {
-      expect(EdgeTTSUtil.formatProxy('127.0.0.1:7890'),
+      expect(EdgeHttpClient.formatProxy('127.0.0.1:7890'),
           equals('PROXY 127.0.0.1:7890'));
     });
 
     test('formatProxy preserves existing PROXY / SOCKS prefix', () {
-      expect(EdgeTTSUtil.formatProxy('PROXY 127.0.0.1:7890'),
+      expect(EdgeHttpClient.formatProxy('PROXY 127.0.0.1:7890'),
           equals('PROXY 127.0.0.1:7890'));
-      expect(EdgeTTSUtil.formatProxy('SOCKS5 127.0.0.1:1080'),
+      expect(EdgeHttpClient.formatProxy('SOCKS5 127.0.0.1:1080'),
           equals('SOCKS5 127.0.0.1:1080'));
     });
 

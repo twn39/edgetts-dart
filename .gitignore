@@ -31,4 +31,5 @@ doc/api/
 .flutter-plugins-dependencies
 edge-tts
 .codegraph
+demo_output
 

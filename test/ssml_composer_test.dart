@@ -45,5 +45,22 @@ void main() {
               '<voice name=\'Microsoft Server Speech Text to Speech Voice (en-US, AriaNeural)\'>'));
       expect(payload, contains('Hello World'));
     });
+
+    test('mkssml generates valid SSML', () {
+      final config = TTSConfig(
+        voice: 'en-US-AriaNeural',
+        rate: '+10%',
+        volume: '+0%',
+        pitch: '+0Hz',
+      );
+      final ssml = SSMLComposer.mkssml(config, 'Hello World');
+
+      expect(
+          ssml,
+          contains(
+              "<voice name='Microsoft Server Speech Text to Speech Voice (en-US, AriaNeural)'>"));
+      expect(ssml, contains("rate='+10%'"));
+      expect(ssml, contains('Hello World'));
+    });
   });
 }

@@ -26,6 +26,12 @@ void main() {
       expect(makeLegalContent('\nfoo\n\nbar\n'), equals('foo\nbar'));
       expect(makeLegalContent('foo'), equals('foo'));
       expect(makeLegalContent('foo\nbar'), equals('foo\nbar'));
+      expect(makeLegalContent('foo\n'), equals('foo'));
+      expect(makeLegalContent('foo\r\n'), equals('foo'));
+      expect(makeLegalContent('\r\nfoo\r\n\r\nbar\r\n'), equals('foo\nbar'));
+      expect(makeLegalContent('foo\r\rbar'), equals('foo\nbar'));
+      expect(makeLegalContent('foo\n   \nbar'), equals('foo\nbar'));
+      expect(makeLegalContent('  foo\n  bar'), equals('  foo\n  bar'));
     });
 
     test('Subtitle.toSrt generates correct format', () {

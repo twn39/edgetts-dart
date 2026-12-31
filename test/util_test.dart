@@ -1,6 +1,5 @@
 import 'package:test/test.dart';
 import 'package:edge_tts_dart/src/util.dart';
-import 'package:edge_tts_dart/src/data_classes.dart';
 
 void main() {
   group('EdgeTTSUtil', () {
@@ -10,27 +9,22 @@ void main() {
       expect(EdgeTTSUtil.removeIncompatibleCharacters(input), equals(expected));
     });
 
+    test(
+        'removeIncompatibleCharacters replaces lone surrogates and noncharacters while preserving emojis',
+        () {
+      for (final bad in ['\uD800', '\uDFFF', '\uFFFE', '\uFFFF']) {
+        final input = '\uD7FF$bad\uE000\uFFFD\u{10000}🎵';
+        expect(
+          EdgeTTSUtil.removeIncompatibleCharacters(input),
+          equals('\uD7FF \uE000\uFFFD\u{10000}🎵'),
+        );
+      }
+    });
+
     test('connectId returns valid UUID format', () {
       final id = EdgeTTSUtil.connectId();
       expect(id, hasLength(32));
       expect(RegExp(r'^[a-f0-9]+$').hasMatch(id), isTrue);
-    });
-
-    test('mkssml generates valid SSML', () {
-      final config = TTSConfig(
-        voice: "en-US-AriaNeural",
-        rate: "+10%",
-        volume: "+0%",
-        pitch: "+0Hz",
-      );
-      final ssml = EdgeTTSUtil.mkssml(config, "Hello World");
-
-      expect(
-          ssml,
-          contains(
-              "<voice name='Microsoft Server Speech Text to Speech Voice (en-US, AriaNeural)'>"));
-      expect(ssml, contains("rate='+10%'"));
-      expect(ssml, contains("Hello World"));
     });
 
     test('splitTextByByteLength splits correctly', () {
@@ -64,6 +58,40 @@ void main() {
       expect(
         () => EdgeTTSUtil.splitTextByByteLength('test', -5).toList(),
         throwsArgumentError,
+      );
+    });
+
+    test('splitTextByByteLength splits after CJK punctuation', () {
+      expect(
+        EdgeTTSUtil.splitTextByByteLength('今天，天气好。我们去公园', 24).toList(),
+        equals(['今天，天气好。', '我们去公园']),
+      );
+      expect(
+        EdgeTTSUtil.splitTextByByteLength('今天天气，我们去公园', 24).toList(),
+        equals(['今天天气，', '我们去公园']),
+      );
+      expect(
+        EdgeTTSUtil.splitTextByByteLength('「面白い！」と彼は言った', 24).toList(),
+        equals(['「面白い！」', 'と彼は言った']),
+      );
+      expect(
+        EdgeTTSUtil.splitTextByByteLength('你好。 我们去公园散步', 24).toList(),
+        equals(['你好。', '我们去公园散步']),
+      );
+    });
+
+    test('splitTextByByteLength throws when XML entity exceeds byteLength', () {
+      expect(
+        () => EdgeTTSUtil.splitTextByByteLength('&amp;&amp;', 3).toList(),
+        throwsArgumentError,
+      );
+    });
+
+    test('splitTextByByteLength handles mixed boundaries across windows', () {
+      final text = 'intro x\n完結&amp;🦊\nnext &lt;end';
+      expect(
+        EdgeTTSUtil.splitTextByByteLength(text, 9).toList(),
+        equals(['intro x', '完結', '&amp;🦊', 'next', '&lt;end']),
       );
     });
   });

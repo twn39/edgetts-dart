@@ -1,4 +1,5 @@
 import 'package:test/test.dart';
+import 'package:edge_tts_dart/src/constants.dart';
 import 'package:edge_tts_dart/src/drm.dart';
 import 'package:edge_tts_dart/src/exceptions.dart';
 
@@ -9,10 +10,48 @@ void main() {
   });
 
   group('DRM', () {
-    test('generateSecMsGec returns valid hash', () {
-      final hash = DRM.generateSecMsGec();
-      expect(hash, hasLength(64));
-      expect(RegExp(r'^[0-9A-F]+$').hasMatch(hash), isTrue);
+    test('secMsGecVersion uses v2 prefix', () {
+      expect(Constants.secMsGecVersion, startsWith('2-'));
+    });
+
+    test('generateSecMsGec returns valid v2 token format', () {
+      final token = DRM.generateSecMsGec();
+      expect(RegExp(r'^[0-9A-F]{16}-[0-9A-F]{64}$').hasMatch(token), isTrue);
+    });
+
+    test('generateSecMsGecV2 matches Python edge-tts 7.4.3 golden vectors', () {
+      expect(
+        DRM.generateSecMsGecV2(unixTimestamp: 0),
+        equals(
+            '52BC7A17B50DFEC9-28C4394775C8751CD2F6859C030C06DB1489ACAB3B3A7651831FC26895177ED6'),
+      );
+      expect(
+        DRM.generateSecMsGecV2(unixTimestamp: 1700000000),
+        equals(
+            '2CD23A2CA0B2595A-F3C846C370E05F9CC83ACC5F995C5F5D87A4D0F14CE8936A0F902E64099E38A2'),
+      );
+      expect(
+        DRM.generateSecMsGecV2(unixTimestamp: 1700000100),
+        equals(
+            '0919602B5750900A-EC9DD394F23CB5635CF62A0E8E24136DCD32B26D10C543B10082E482D7516397'),
+      );
+      expect(
+        DRM.generateSecMsGecV2(unixTimestamp: 1767225600),
+        equals(
+            '723A6EBC411B23BB-214991EA6B1E401F3D777A699DDDEE75E29740EA7A5DCD1007366FA1090DD267'),
+      );
+    });
+
+    test('generateSecMsGecV2 is deterministic within 5-minute window', () {
+      const base = 1700000100.0;
+      expect(
+        DRM.generateSecMsGecV2(unixTimestamp: base),
+        equals(DRM.generateSecMsGecV2(unixTimestamp: base + 299)),
+      );
+      expect(
+        DRM.generateSecMsGecV2(unixTimestamp: base),
+        isNot(equals(DRM.generateSecMsGecV2(unixTimestamp: base + 300))),
+      );
     });
 
     test('generateMuid returns valid hex string', () {
