@@ -1,30 +1,37 @@
 <div align="center">
 
-# Edge TTS Dart
+# edge_tts_dart
 
-[![Tests](https://github.com/twn39/edgetts-dart/actions/workflows/test.yml/badge.svg)](https://github.com/twn39/edgetts-dart/actions/workflows/test.yml) [![codecov](https://codecov.io/gh/twn39/edgetts-dart/graph/badge.svg?token=N8E25TJS9F)](https://codecov.io/gh/twn39/edgetts-dart) [![Dart SDK](https://img.shields.io/badge/Dart-3.0%2B-blue.svg)](https://dart.dev) [![Platform](https://img.shields.io/badge/Platform-Flutter%20%7C%20Dart%20Native-blue.svg)](https://flutter.dev) [![License: LGPL-3.0](https://img.shields.io/badge/License-LGPL--3.0-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0)
+A pure Dart client for Microsoft Edge's online text-to-speech service, ported from [edge-tts](https://github.com/rany2/edge-tts).
 
-A pure Dart implementation of the excellent [edge-tts](https://github.com/rany2/edge-tts) library.
-Access Microsoft Edge's online text-to-speech service from Dart and Flutter applications without needing a Microsoft Azure subscription or API key.
+[![Tests](https://github.com/twn39/edgetts-dart/actions/workflows/test.yml/badge.svg)](https://github.com/twn39/edgetts-dart/actions/workflows/test.yml)
+[![codecov](https://codecov.io/gh/twn39/edgetts-dart/graph/badge.svg?token=N8E25TJS9F)](https://codecov.io/gh/twn39/edgetts-dart)
+[![Dart SDK](https://img.shields.io/badge/Dart-3.5%2B-0175C2?style=flat)](https://dart.dev)
+[![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20iOS%20%7C%20Linux%20%7C%20macOS%20%7C%20Windows-555555?style=flat)](https://flutter.dev)
+[![License: LGPL-3.0](https://img.shields.io/badge/License-LGPL--3.0-4C1?style=flat)](LICENSE)
 
 </div>
 
-## Features
+---
 
-- 🚀 **Zero Dependencies**: Does not require an API key or Azure subscription.
-- 📱 **Cross-Platform**: Works purely with Dart (`dart:io` compatible), perfect for Flutter mobile and desktop apps.
-- 🗣️ **All Voices**: Access to all Microsoft Edge voices (300+ voices across many languages & locales).
-- 🌊 **Streaming Audio**: Supports real-time audio streaming via WebSocket.
-- 📝 **Metadata Support**: Receive `WordBoundary` and `SentenceBoundary` events for text highlighting synchronization.
-- 🎛️ **SSML Support**: Full control over pitch, rate, and volume.
-- 💾 **Save to File**: Built-in `save()` method for quick audio file generation.
-- 📋 **Subtitle Generation**: `SubMaker` and SRT composer for generating synchronized subtitles.
-- 🔍 **Voice Manager**: `VoicesManager` class for filtering voices by gender, locale, or language.
-- ⏱️ **Timeout Control**: Configurable `connectTimeout` and `receiveTimeout` for network operations.
+Synthesize natural neural speech and synchronized SRT subtitles from Dart and Flutter applications without an Azure subscription or API key. Protocol, DRM (`Sec-MS-GEC` v2), text splitting, and streaming semantics are aligned with Python `edge-tts` 7.4.3.
+
+## Highlights
+
+- **No API Key Required** — Connects directly to Microsoft Edge's read-aloud WebSocket service (`Sec-MS-GEC` v2 + automatic HTTP 403 clock-skew recovery).
+- **300+ Neural Voices** — Full access to Microsoft Edge's voice catalog, including multilingual voices and locale/gender/name filtering via `VoicesManager`.
+- **Real-Time Streaming & Subtitles** — Streams 24 kHz 48 kbps MP3 audio alongside `WordBoundary` and `SentenceBoundary` timing metadata with built-in SRT generation (`SubMaker`).
+- **Production Resilience** — Configurable proxy support, connect/handshake/receive timeouts, exponential-backoff retries on early disconnects, audio truncation detection (`IncompleteAudio`), and programmatic cancellation (`close()` / `cancel()`).
+- **Smart Text Chunking** — Splits long inputs by UTF-8 byte length along newlines, spaces, and CJK punctuation without breaking multi-byte characters or XML entities.
+
+## Requirements
+
+- Dart SDK `>=3.5.0 <4.0.0`
+- Native `dart:io` platforms: Android, iOS, Linux, macOS, Windows
 
 ## Installation
 
-Add this to your package's `pubspec.yaml` file:
+Add `edge_tts_dart` to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
@@ -33,177 +40,182 @@ dependencies:
       url: https://github.com/twn39/edgetts-dart.git
 ```
 
-## Usage
+Then fetch dependencies:
 
-### Listing Available Voices
+```bash
+dart pub get
+```
+
+## Quick Start
+
+### Save Audio to File
 
 ```dart
 import 'package:edge_tts_dart/edge_tts_dart.dart';
 
-void main() async {
-  final voices = await listVoices();
-  print("Found ${voices.length} voices!");
+Future<void> main() async {
+  final communicate = Communicate(
+    text: 'Hello! Welcome to edge_tts_dart.',
+    voice: 'en-US-EmmaMultilingualNeural',
+    rate: '+0%',
+    volume: '+0%',
+    pitch: '+0Hz',
+  );
 
-  // Filter for English voices
-  final englishVoices = voices.where((v) => v.locale.startsWith("en-"));
-  for (final voice in englishVoices) {
-    print("${voice.shortName} - ${voice.gender}");
-  }
+  await communicate.save('output.mp3', metadataPath: 'output.jsonl');
 }
 ```
 
-### Finding Voices with VoicesManager
-
-```dart
-import 'package:edge_tts_dart/edge_tts_dart.dart';
-
-void main() async {
-  final manager = await VoicesManager.create();
-
-  // Find all female English (US) voices
-  final voices = manager.find(gender: 'Female', locale: 'en-US');
-  for (final voice in voices) {
-    print("${voice.shortName} (${voice.language})");
-  }
-
-  // Find all Chinese voices
-  final zhVoices = manager.find(language: 'zh');
-  print("Found ${zhVoices.length} Chinese voices.");
-}
-```
-
-### Generating Audio (Streaming)
+### Stream Audio and Generate SRT Subtitles
 
 ```dart
 import 'dart:io';
 import 'package:edge_tts_dart/edge_tts_dart.dart';
 
-void main() async {
+Future<void> main() async {
   final communicate = Communicate(
-    text: "Hello, world! This is a test of Edge TTS in Dart.",
-    voice: "en-US-AriaNeural",
-    rate: "+0%",
-    volume: "+0%",
-    pitch: "+0Hz",
+    text: '你好，这是一段带字幕时间戳的语音合成示例。',
+    voice: 'zh-CN-XiaoxiaoNeural',
+    boundary: 'SentenceBoundary', // or 'WordBoundary'
   );
 
-  final sink = File("output.mp3").openWrite();
+  final subMaker = SubMaker();
+  final sink = File('output.mp3').openWrite();
 
   try {
     await for (final chunk in communicate.stream()) {
-      if (chunk.type == "audio") {
+      if (chunk.type == 'audio' && chunk.audioData != null) {
         sink.add(chunk.audioData!);
-      } else if (chunk.type == "WordBoundary") {
-        print("Word: ${chunk.metadata!.text} at ${chunk.metadata!.offset}");
+      } else if (chunk.type == 'WordBoundary' ||
+          chunk.type == 'SentenceBoundary') {
+        subMaker.feed(chunk);
       }
     }
   } finally {
     await sink.close();
   }
+
+  await File('output.srt').writeAsString(subMaker.getSrt());
 }
 ```
 
-### Save to File (Quick Method)
+### Discover and Filter Voices
 
 ```dart
 import 'package:edge_tts_dart/edge_tts_dart.dart';
 
-void main() async {
-  final communicate = Communicate(
-    text: "Hello, this is a quick save example.",
-    voice: "en-US-GuyNeural",
-  );
+Future<void> main() async {
+  final manager = await VoicesManager.create();
 
-  // Save audio and metadata in one call
-  await communicate.save("output.mp3", metadataPath: "output.json");
-}
-```
-
-### Generating Subtitles (SRT)
-
-```dart
-import 'dart:io';
-import 'package:edge_tts_dart/edge_tts_dart.dart';
-
-void main() async {
-  final communicate = Communicate(
-    text: "Hello, this is a subtitle test.",
-    voice: "en-US-AriaNeural",
-    boundary: "SentenceBoundary", // or "WordBoundary"
-  );
-
-  final subMaker = SubMaker();
-  final sink = File("output.mp3").openWrite();
-
-  await for (final chunk in communicate.stream()) {
-    if (chunk.type == "audio") {
-      sink.add(chunk.audioData!);
-    } else {
-      subMaker.feed(chunk);
-    }
+  final usFemale = manager.find(gender: 'Female', locale: 'en-US');
+  for (final voice in usFemale) {
+    print('${voice.shortName} (${voice.locale})');
   }
-  await sink.close();
 
-  // Generate and save SRT subtitles
-  final srt = subMaker.getSrt();
-  await File("output.srt").writeAsString(srt);
-  print(srt);
+  final zhVoices = manager.find(language: 'zh');
+  print('Available Chinese voices: ${zhVoices.length}');
 }
 ```
+
+### Proxy, Timeout, Retry, and Cancellation
+
+```dart
+import 'package:edge_tts_dart/edge_tts_dart.dart';
+
+Future<void> main() async {
+  final communicate = Communicate(
+    text: 'Synthesizing over a proxy with custom timeouts and retries.',
+    voice: 'en-US-AndrewMultilingualNeural',
+    proxy: 'http://127.0.0.1:7890',
+    connectTimeout: 10,
+    receiveTimeout: 60,
+    maxRetries: 2,
+    retryDelay: 1.0,
+  );
+
+  // Call communicate.cancel() (or close()) from anywhere to abort
+  // an in-flight handshake, retry backoff, or active audio stream.
+  await communicate.save('output.mp3');
+}
+```
+
+Additional runnable scripts are available in [example/](example/).
 
 ## API Reference
 
-### Communicate
+### `Communicate`
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `text` | `String` | required | The text to synthesize |
-| `voice` | `String?` | `en-US-AriaNeural` | Voice short name |
-| `rate` | `String` | `+0%` | Speech rate adjustment |
-| `volume` | `String` | `+0%` | Volume adjustment |
-| `pitch` | `String` | `+0Hz` | Pitch adjustment |
-| `boundary` | `String` | `SentenceBoundary` | Metadata granularity (`WordBoundary` or `SentenceBoundary`) |
-| `connectTimeout` | `int` | `10` | WebSocket connection timeout in seconds |
-| `receiveTimeout` | `int` | `60` | Response receive timeout in seconds |
+| `text` | `String` | required | Input text to synthesize |
+| `voice` | `String?` | `en-US-EmmaMultilingualNeural` | Short voice name (e.g. `zh-CN-XiaoxiaoNeural`) or full Microsoft voice name |
+| `rate` | `String` | `'+0%'` | Speech rate offset (`^[+-]\d+%$`) |
+| `volume` | `String` | `'+0%'` | Volume offset (`^[+-]\d+%$`) |
+| `pitch` | `String` | `'+0Hz'` | Pitch offset (`^[+-]\d+Hz$`) |
+| `boundary` | `String` | `'SentenceBoundary'` | Metadata granularity: `'SentenceBoundary'` or `'WordBoundary'` |
+| `proxy` | `String` | `''` | Optional HTTP/SOCKS proxy (e.g. `http://127.0.0.1:7890` or `SOCKS5 127.0.0.1:1080`) |
+| `connectTimeout` | `int` | `10` | Connection and WebSocket handshake timeout in seconds |
+| `receiveTimeout` | `int` | `60` | Idle receive timeout per WebSocket message in seconds |
+| `maxRetries` | `int` | `2` | Maximum exponential-backoff retries on `ConnectionClosedBeforeAudio` |
+| `retryDelay` | `double` | `1.0` | Base retry delay in seconds (doubles on each retry) |
 
-### VoicesManager
+**Methods & Properties**
+
+- `Stream<TTSChunk> stream()` — Streams audio and boundary chunks (single-use per instance).
+- `Future<void> save(String audioPath, {String? metadataPath})` — Writes MP3 audio and optional JSONL metadata.
+- `Future<void> close()` / `Future<void> cancel()` — Aborts any active handshake, backoff delay, or stream.
+- `bool get isClosed` — Whether the session has been closed.
+
+### `listVoices` & `VoicesManager`
+
+| Symbol | Signature | Description |
+|---|---|---|
+| `listVoices` | `Future<List<Voice>> listVoices({http.Client? client, String? proxy, Duration? timeout})` | Fetch all available voices |
+| `VoicesManager.create` | `Future<VoicesManager> create({List<Voice>? customVoices, String? proxy, Duration? timeout})` | Initialize a searchable voice catalog |
+| `VoicesManager.find` | `List<VoicesManagerVoice> find({String? name, String? shortName, String? gender, String? locale, String? language})` | Filter voices by one or more attributes |
+
+### `SubMaker`
 
 | Method | Description |
 |---|---|
-| `VoicesManager.create()` | Fetch all voices and create a manager instance |
-| `find({gender, locale, language})` | Filter voices by attributes |
+| `void feed(TTSChunk chunk)` | Append a `WordBoundary` or `SentenceBoundary` event |
+| `String getSrt()` | Compose a sorted, reindexed SRT subtitle document |
 
-### SubMaker
+### Exceptions
 
-| Method | Description |
+All library exceptions extend `EdgeTTSException`:
+
+| Exception | Cause |
 |---|---|
-| `feed(TTSChunk chunk)` | Feed a boundary event from `stream()` |
-| `getSrt()` | Generate SRT formatted subtitle string |
+| `NoAudioReceived` | Request finished without audio, or input text was empty/whitespace |
+| `ConnectionClosedBeforeAudio` | Subclass of `NoAudioReceived`; server closed before sending audio (retried automatically up to `maxRetries`) |
+| `IncompleteAudio` | Server closed after sending partial audio without `turn.end` (truncated stream) |
+| `WebSocketError` | Non-101 handshake response (exposes `statusCode` and `headers`) or socket error |
+| `UnexpectedResponse` | Malformed binary/text protocol frame or unexpected content type |
+| `UnknownResponse` | Unrecognized WebSocket message path or metadata type |
+| `SkewAdjustmentError` | Missing or unparseable HTTP `Date` header during clock-skew correction |
 
-## Architecture
+## Testing & Development
 
-This library ports the logic from the Python `edge-tts` project:
-
-*   **Communication**: Uses standard `wss://` WebSockets to talk to Edge's speech service.
-*   **DRM**: Implements the required `Sec-MS-GEC` token generation for authentication.
-*   **Protocol**: Handles the proprietary headers and binary payload splitting of the service.
-
-## Testing & Coverage
-
-To run tests:
 ```bash
+# Run offline unit tests
+dart test -x network
+
+# Run full test suite (includes live Edge TTS API integration tests)
 dart test
-```
 
-To run tests with coverage validation (requires `lcov` for HTML reports):
-```bash
+# Static analysis & formatting check
+dart analyze
+dart format --output=none --set-exit-if-changed .
+
+# Generate LCOV coverage report (requires lcov for HTML output)
 ./test_with_coverage.sh
 ```
 
 ## Acknowledgements
 
-This project is a Dart port of the [edge-tts](https://github.com/rany2/edge-tts) Python library by [rany2](https://github.com/rany2).
+This library is a Dart port of [rany2/edge-tts](https://github.com/rany2/edge-tts).
 
 ## License
 
-LGPL-3.0
+Licensed under the [LGPL-3.0](LICENSE) License.
